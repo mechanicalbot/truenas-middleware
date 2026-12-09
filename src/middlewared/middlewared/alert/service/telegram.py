@@ -16,13 +16,14 @@ class TelegramAlertService(ThreadedAlertService[TelegramServiceModel]):
 
     def send_sync(self, alerts: list[Alert[Any]], gone_alerts: list[Alert[Any]], new_alerts: list[Alert[Any]]) -> None:
         token = self.attributes.bot_token.get_secret_value()
-        for chat_id in self.attributes.chat_ids:
+        for destination in self.attributes.chat_ids:
+            chat_id, topic_id = self.attributes.split_destination(destination)
             payload = {
                 "chat_id": chat_id,
                 "text": html.escape(self._format_alerts_sync(alerts, gone_alerts, new_alerts)),
                 "parse_mode": "HTML",
             }
-            if (topic_id := self.attributes.chat_topics.get(str(chat_id))) is not None:
+            if topic_id is not None:
                 payload["message_thread_id"] = topic_id
 
             r = requests.post(

@@ -217,12 +217,14 @@ class RpcWebSocketApp(App):
 
 
 class RpcWebSocketHandler(BaseWebSocketHandler):
-    def __init__(self, middleware: Middleware, methods: list[Method]):
+    def __init__(self, middleware: Middleware, methods: list[Method], api_version: str):
         super().__init__(middleware)
         self.methods = {method.name: method for method in methods}
+        self.api_version = api_version
 
     async def process(self, origin: ConnectionOrigin, ws: WebSocketResponse) -> None:
         app = RpcWebSocketApp(self.middleware, origin, ws)
+        app.api_version = self.api_version
 
         self.middleware.register_wsclient(app)
         try:

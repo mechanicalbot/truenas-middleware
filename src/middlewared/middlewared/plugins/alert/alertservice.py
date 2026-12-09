@@ -29,6 +29,7 @@ from middlewared.utils.time_utils import utc_now
 from .alertservice_crud import AlertServiceServicePart, TestAlert
 
 if typing.TYPE_CHECKING:
+    from middlewared.api.base.server.app import App
     from middlewared.main import Middleware
 
 
@@ -57,12 +58,14 @@ class AlertServiceService(GenericCRUDService[AlertServiceEntry]):
         """
         return await self._svc_part.do_create(data)
 
-    @api_method(AlertServiceUpdateArgs, AlertServiceUpdateResult, check_annotations=True)
-    async def do_update(self, id_: int, data: AlertServiceCreate) -> AlertServiceEntry:
+    @api_method(AlertServiceUpdateArgs, AlertServiceUpdateResult, pass_app=True, check_annotations=True)
+    async def do_update(self, app: App | None, id_: int, data: AlertServiceCreate) -> AlertServiceEntry:
         """
         Update Alert Service of ``id``.
         """
-        return await self._svc_part.do_update(id_, data)
+        return await self._svc_part.do_update(
+            id_, data, preserve_topics=bool(app and app.api_version and app.api_version < "v28.0.0"),
+        )
 
     @api_method(AlertServiceDeleteArgs, AlertServiceDeleteResult, check_annotations=True)
     async def do_delete(self, id_: int) -> bool:

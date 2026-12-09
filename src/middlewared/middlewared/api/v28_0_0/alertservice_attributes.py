@@ -1,6 +1,6 @@
-from typing import Annotated, Literal, Union
+from typing import Annotated, Any, Literal, Union
 
-from pydantic import Discriminator, Field, Secret, ValidationInfo, field_validator
+from pydantic import Discriminator, Field, Secret, StringConstraints, field_validator
 
 from middlewared.api.base import BaseModel, HttpUrl, NonEmptyString, TcpPort
 
@@ -113,22 +113,32 @@ class SNMPTrapServiceModel(BaseModel):
 class TelegramServiceModel(BaseModel):
     type: Literal["Telegram"] = Field(description="Alert service type identifier for Telegram.")
     bot_token: Secret[NonEmptyString] = Field(description="Telegram bot token for API authentication.")
-    chat_ids: list[int] = Field(
+    chat_ids: list[int | Annotated[str, StringConstraints(pattern=r"^-?[0-9]+:[1-9][0-9]*$")]] = Field(
         min_length=1,
-        description="List of Telegram chat IDs to send alerts to (minimum 1 required).",
+        description="Telegram destinations. Use a numeric chat ID or a string in the form `chat_id:topic_id`.",
     )
 
-    chat_topics: dict[str, Annotated[int, Field(strict=True, gt=0)]] = Field(
-        default_factory=dict,
-        description="Telegram topic IDs keyed by chat ID. Omit a chat from the map to use its default destination.",
-    )
+    @staticmethod
+    def split_destination(destination: int | str) -> tuple[int, int | None]:
+        if isinstance(destination, int):
+            return destination, None
+        chat_id, topic_id = destination.split(":")
+        return int(chat_id), int(topic_id)
 
-    @field_validator("chat_topics")
+    @field_validator("chat_ids")
     @classmethod
-    def validate_chat_topics(cls, value: dict[str, int], info: ValidationInfo) -> dict[str, int]:
-        chat_ids = (info.data or {}).get("chat_ids")
-        if chat_ids is not None and value.keys() - {str(chat_id) for chat_id in chat_ids}:
-            raise ValueError("Topic IDs can only be set for chats in chat_ids.")
+    def validate_destinations(cls, destinations: list[int | str]) -> list[int | str]:
+        topics: dict[int, int | None] = {}
+        for destination in destinations:
+            chat_id, topic_id = cls.split_destination(destination)
+            if topics.setdefault(chat_id, topic_id) != topic_id:
+                raise ValueError("A chat ID can only use one destination.")
+        return destinations
+
+    @classmethod
+    def to_previous(cls, value: dict[str, Any]) -> dict[str, Any]:
+        if "chat_ids" in value:
+            value["chat_ids"] = [cls.split_destination(destination)[0] for destination in value["chat_ids"]]
         return value
 
 
