@@ -49,6 +49,7 @@ class WebSocketApplication(RpcWebSocketApp):
         response: "WebSocketResponse",
     ):
         super().__init__(middleware, origin, response)
+        self.api_version = middleware.api_versions[0].version
         self.websocket = True
         self.loop = loop
         self.request = request

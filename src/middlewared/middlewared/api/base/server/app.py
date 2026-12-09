@@ -13,6 +13,7 @@ class App:
         self.session_id = str(ssl_uuid4())
         self.authentication_context: AuthenticationContext | None = AuthenticationContext()
         self.authenticated_credentials: SessionManagerCredentials | None = None
+        self.api_version: str | None = None
         self.legacy_jobs = True
         self.private_methods = False
         self.py_exceptions = False

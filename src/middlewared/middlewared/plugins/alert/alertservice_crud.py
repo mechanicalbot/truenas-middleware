@@ -15,6 +15,7 @@ import middlewared.alert.service  # noqa: F401
 from middlewared.api.current import (
     AlertServiceCreate,
     AlertServiceEntry,
+    TelegramServiceModel,
 )
 from middlewared.service import CRUDServicePart, ValidationErrors
 import middlewared.sqlalchemy as sa
@@ -64,10 +65,26 @@ class AlertServiceServicePart(CRUDServicePart[AlertServiceEntry]):
         self._validate(data, "alert_service_create")
         return await self._create(data.model_dump(expose_secrets=True))
 
-    async def do_update(self, id_: int, data: AlertServiceCreate) -> AlertServiceEntry:
+    async def do_update(
+        self, id_: int, data: AlertServiceCreate, *, preserve_topics: bool = False,
+    ) -> AlertServiceEntry:
         old = await self.get_instance(id_)
         new_data = old.model_dump(expose_secrets=True)
         new_data.update(data.model_dump(expose_secrets=True))
+        if (
+            preserve_topics
+            and isinstance(old.attributes, TelegramServiceModel)
+            and isinstance(data.attributes, TelegramServiceModel)
+        ):
+            previous_topics = {
+                old.attributes.split_destination(destination)[0]: destination
+                for destination in old.attributes.chat_ids
+                if isinstance(destination, str)
+            }
+            new_data["attributes"]["chat_ids"] = [
+                previous_topics.get(destination, destination) if isinstance(destination, int) else destination
+                for destination in data.attributes.chat_ids
+            ]
         self._validate_dict(new_data, "alert_service_update")
         return await self._update(id_, new_data)
 

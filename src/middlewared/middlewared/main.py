@@ -566,7 +566,7 @@ class Middleware(LoadPluginsMixin, ServiceCallMixin, CallMixin):
         return methods
 
     def _add_api_route(self, version: str, api: API):
-        self.app.router.add_route('GET', f'/api/{version}', RpcWebSocketHandler(self, api.methods))
+        self.app.router.add_route('GET', f'/api/{version}', RpcWebSocketHandler(self, api.methods, api.version))
 
     def __init_services(self):
         from middlewared.service.core_service import CoreService
