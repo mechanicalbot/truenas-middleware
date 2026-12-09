@@ -14,8 +14,14 @@ CHAT_ID = -1001234567890
     ("attributes", "expected_destinations"),
     [
         ({"chat_ids": [123, CHAT_ID]}, [{"chat_id": 123}, {"chat_id": CHAT_ID}]),
-        ({"chat_ids": [CHAT_ID], "message_thread_id": None}, [{"chat_id": CHAT_ID}]),
-        ({"chat_ids": [CHAT_ID], "message_thread_id": 42}, [{"chat_id": CHAT_ID, "message_thread_id": 42}]),
+        (
+            {"chat_ids": [CHAT_ID, -1009876543210, 123], "chat_topics": {str(CHAT_ID): 42, "-1009876543210": 73}},
+            [
+                {"chat_id": CHAT_ID, "message_thread_id": 42},
+                {"chat_id": -1009876543210, "message_thread_id": 73},
+                {"chat_id": 123},
+            ],
+        ),
     ],
 )
 def test_send_telegram_alert(attributes, expected_destinations):
@@ -36,18 +42,20 @@ def test_send_telegram_alert(attributes, expected_destinations):
 
 
 @pytest.mark.parametrize(
-    ("chat_ids", "thread_id"),
-    [([CHAT_ID], 0), ([CHAT_ID], -1), ([CHAT_ID], 1.5), ([CHAT_ID], True), ([CHAT_ID], "42"), ([CHAT_ID, 123], 42)],
+    "chat_topics",
+    [
+        {str(CHAT_ID): 0},
+        {str(CHAT_ID): -1},
+        {str(CHAT_ID): 1.5},
+        {str(CHAT_ID): True},
+        {str(CHAT_ID): "42"},
+        {"123": 42},
+    ],
 )
-def test_invalid_telegram_topic(chat_ids, thread_id):
+def test_invalid_telegram_topics(chat_topics):
     with pytest.raises(ValidationError) as error:
         TelegramServiceModel.model_validate(
-            {
-                "type": "Telegram",
-                "bot_token": "test-token",
-                "chat_ids": chat_ids,
-                "message_thread_id": thread_id,
-            }
+            {"type": "Telegram", "bot_token": "test-token", "chat_ids": [CHAT_ID], "chat_topics": chat_topics},
         )
 
-    assert error.value.errors()[0]["loc"] == ("message_thread_id",)
+    assert error.value.errors()[0]["loc"][0] == "chat_topics"

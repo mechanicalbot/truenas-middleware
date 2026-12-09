@@ -22,8 +22,8 @@ class TelegramAlertService(ThreadedAlertService[TelegramServiceModel]):
                 "text": html.escape(self._format_alerts_sync(alerts, gone_alerts, new_alerts)),
                 "parse_mode": "HTML",
             }
-            if self.attributes.message_thread_id is not None:
-                payload["message_thread_id"] = self.attributes.message_thread_id
+            if (topic_id := self.attributes.chat_topics.get(str(chat_id))) is not None:
+                payload["message_thread_id"] = topic_id
 
             r = requests.post(
                 f"https://api.telegram.org/bot{token}/sendMessage",

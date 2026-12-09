@@ -118,19 +118,17 @@ class TelegramServiceModel(BaseModel):
         description="List of Telegram chat IDs to send alerts to (minimum 1 required).",
     )
 
-    message_thread_id: int | None = Field(
-        default=None,
-        strict=True,
-        gt=0,
-        description="Telegram topic ID. Requires one chat ID. If null, alerts use the default chat destination.",
+    chat_topics: dict[str, Annotated[int, Field(strict=True, gt=0)]] = Field(
+        default_factory=dict,
+        description="Telegram topic IDs keyed by chat ID. Omit a chat from the map to use its default destination.",
     )
 
-    @field_validator("message_thread_id")
+    @field_validator("chat_topics")
     @classmethod
-    def validate_message_thread_id(cls, value: int | None, info: ValidationInfo) -> int | None:
+    def validate_chat_topics(cls, value: dict[str, int], info: ValidationInfo) -> dict[str, int]:
         chat_ids = (info.data or {}).get("chat_ids")
-        if value is not None and chat_ids is not None and len(chat_ids) != 1:
-            raise ValueError("A Telegram topic requires exactly one chat ID.")
+        if chat_ids is not None and value.keys() - {str(chat_id) for chat_id in chat_ids}:
+            raise ValueError("Topic IDs can only be set for chats in chat_ids.")
         return value
 
 
