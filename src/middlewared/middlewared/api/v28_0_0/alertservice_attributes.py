@@ -1,6 +1,6 @@
 from typing import Annotated, Literal, Union
 
-from pydantic import Discriminator, Field, Secret
+from pydantic import Discriminator, Field, Secret, ValidationInfo, field_validator
 
 from middlewared.api.base import BaseModel, HttpUrl, NonEmptyString, TcpPort
 
@@ -117,6 +117,21 @@ class TelegramServiceModel(BaseModel):
         min_length=1,
         description="List of Telegram chat IDs to send alerts to (minimum 1 required).",
     )
+
+    message_thread_id: int | None = Field(
+        default=None,
+        strict=True,
+        gt=0,
+        description="Telegram topic ID. Requires one chat ID. If null, alerts use the default chat destination.",
+    )
+
+    @field_validator("message_thread_id")
+    @classmethod
+    def validate_message_thread_id(cls, value: int | None, info: ValidationInfo) -> int | None:
+        chat_ids = (info.data or {}).get("chat_ids")
+        if value is not None and chat_ids is not None and len(chat_ids) != 1:
+            raise ValueError("A Telegram topic requires exactly one chat ID.")
+        return value
 
 
 class VictorOpsServiceModel(BaseModel):
